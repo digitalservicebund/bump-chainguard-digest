@@ -4,6 +4,9 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
+    cooldown:
+      exclude:
+        - "digitalservicebund/*"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-patch"]
