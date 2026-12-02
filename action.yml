@@ -28,10 +28,10 @@ runs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
     - name: Construct full image name for ${{ inputs.image_name }}
       shell: bash
+      env:
+        IMAGE_INPUT: ${{ inputs.image_name }}
       run: |
         set -ex
-        
-        IMAGE_INPUT="${{ inputs.image_name }}"
         
         if [[ "$IMAGE_INPUT" == *":"* ]]; then
           IMAGE_WITH_TAG="$IMAGE_INPUT"
@@ -52,28 +52,35 @@ runs:
         echo "IMAGE_DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' $FULL_IMAGE_NAME | cut -d'@' -f2)" >> $GITHUB_ENV
     - name: Update digests in the repository
       shell: bash
+      env:
+        IMAGE_NAME: ${{ inputs.image_name }}
+        FILE_PATH: ${{ inputs.file_path }}
       run: |
         set -ex
-        sed -i -E "s|(${{ inputs.image_name }}@)[^ ]*|\1$IMAGE_DIGEST|g" ${{ inputs.file_path }}
+        sed -i -E "s|(${IMAGE_NAME}@)[^ ]*|\1${IMAGE_DIGEST}|g" "$FILE_PATH"
     - name: Commit and push changes
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github_token }}
+        IMAGE_NAME: ${{ inputs.image_name }}
+        FILE_PATH: ${{ inputs.file_path }}
+        BRANCH: ${{ inputs.branch }}
+        WORKFLOW_NAME: ${{ github.workflow }}
       run: |
         set -ex
-        git config user.name "${{ github.workflow }}"
+        git config user.name "$WORKFLOW_NAME"
         # This email identifies the commit as GitHub Actions - see https://github.com/orgs/community/discussions/26560
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
         
-        if [[ ${{inputs.branch}} != 'main' ]]; then
-          git checkout -B ${{ inputs.branch }}
+        if [[ "$BRANCH" != 'main' ]]; then
+          git checkout -B "$BRANCH"
         fi
         
-        git add ${{ inputs.file_path }}
+        git add "$FILE_PATH"
         
         if ! git diff-index --cached --quiet HEAD; then
-          git commit -m "Bump chainguard image for ${{ inputs.image_name }}"
-          git push origin ${{ inputs.branch }} --force
+          git commit -m "Bump chainguard image for ${IMAGE_NAME}"
+          git push origin "$BRANCH" --force
           echo "HAS_CHANGES=true" >> $GITHUB_ENV
         else
           echo "No changes detected. Skipping push and PR."
@@ -84,12 +91,14 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github_token }}
+        IMAGE_NAME: ${{ inputs.image_name }}
+        BRANCH: ${{ inputs.branch }}
       run: |
         set -ex
-        PR_EXISTS=$(gh pr list --head ${{ inputs.branch }} --json number --jq '.[0].number')
+        PR_EXISTS=$(gh pr list --head "$BRANCH" --json number --jq '.[0].number')
         
         if [ -z "$PR_EXISTS" ]; then
-          gh pr create --title "Bump chainguard image for ${{ inputs.image_name }}" --fill --base main --head ${{ inputs.branch }}
+          gh pr create --title "Bump chainguard image for ${IMAGE_NAME}" --fill --base main --head "$BRANCH"
         else
-          echo "PR already exists for ${{ inputs.branch }}. GitHub will update it automatically."
+          echo "PR already exists for ${BRANCH}. GitHub will update it automatically."
         fi
