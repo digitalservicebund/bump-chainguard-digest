@@ -1,4 +1,3 @@
-# Source: https://github.com/l3montree-dev/devguard-ci-components
 name: DevGuard Scan
 
 on:
@@ -6,11 +5,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # Allow to run this workflow manually
   workflow_dispatch:
 
 permissions:
-  contents: read # start small with read-only permissions, then add more as needed
+  contents: read
 
 jobs:
   secret-scanning:
