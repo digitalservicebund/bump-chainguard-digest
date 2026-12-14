@@ -29,16 +29,9 @@ runs:
     - name: Construct full image name for ${{ inputs.image_name }}
       shell: bash
       env:
-        IMAGE_INPUT: ${{ inputs.image_name }}
+        IMAGE_WITH_TAG: ${{ contains(inputs.image_name, ':') && inputs.image_name || format('{0}:latest', inputs.image_name) }}
       run: |
         set -ex
-        
-        if [[ "$IMAGE_INPUT" == *":"* ]]; then
-          IMAGE_WITH_TAG="$IMAGE_INPUT"
-        else
-          IMAGE_WITH_TAG="${IMAGE_INPUT}:latest"
-        fi
-        
         echo "FULL_IMAGE_NAME=cgr.dev/chainguard/${IMAGE_WITH_TAG}" >> $GITHUB_ENV
     - name: Pull latest image
       shell: bash
